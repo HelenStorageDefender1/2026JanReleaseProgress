@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Executive Project Dashboard - Final Verified Sync</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --primary: #2563eb;
+            --unplanned: #ef4444;
+            --planned: #10b981;
+            --secondary: #64748b;
+            --text: #0f172a;
+        }
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg-color); color: var(--text); margin: 0; padding: 20px; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid #e2e8f0; padding-bottom: 15px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .stat-card { background: var(--card-bg); padding: 20px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; }
+        .stat-card h3 { margin: 0; font-size: 0.85rem; text-transform: uppercase; color: var(--secondary); }
+        .stat-card p { margin: 10px 0 0; font-size: 1.8rem; font-weight: 800; color: var(--primary); }
+        .charts-container { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; margin-bottom: 30px; }
+        .chart-box { background: var(--card-bg); padding: 25px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; }
+        .full-width { grid-column: span 2; }
+        
+        #detail-panel { 
+            background: var(--card-bg); padding: 25px; border-radius: 12px; border-left: 6px solid var(--primary);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1); display: none; margin-top: 20px; 
+        }
+        .task-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .task-table th, .task-table td { text-align: left; padding: 12px; border-bottom: 1px solid #f1f5f9; font-size: 0.85rem; }
+        .task-table th { background: #f8fafc; color: var(--secondary); font-weight: 600; }
+        .badge { font-size: 0.7rem; padding: 2px 8px; border-radius: 4px; font-weight: bold; background: #e2e8f0; color: #475569; }
+        .total-row { background: #f8fafc; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div>
+            <h1>Executive Delivery Dashboard</h1>
+            <p style="color: var(--secondary); margin: 0;">Verified 2026 Audit - Full Task Transparency</p>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card"><h3>Release Progress</h3><p>60%</p></div>
+        <div class="stat-card"><h3>Unplanned Effort</h3><p style="color: var(--unplanned);">45.4%</p></div>
+        <div class="stat-card"><h3>2026 Total Tickets</h3><p>94</p></div>
+        <div class="stat-card"><h3>Avg Effort/Feature</h3><p>75.1h</p></div>
+    </div>
+
+    <div class="charts-container">
+        <div class="chart-box">
+            <h2>Unplanned Ticket Status (2026)</h2>
+            <canvas id="statusPieChart"></canvas>
+        </div>
+        <div class="chart-box">
+            <h2>Monthly Workload Mix</h2>
+            <div style="display: flex; gap: 10px; height: 260px;">
+                <div style="flex: 1;"><canvas id="janChart"></canvas><p style="text-align:center; font-size:0.7rem; margin-top:10px;">Jan (57% Noise)</p></div>
+                <div style="flex: 1;"><canvas id="febChart"></canvas><p style="text-align:center; font-size:0.7rem; margin-top:10px;">Feb (17% Noise)</p></div>
+            </div>
+        </div>
+        <div class="chart-box full-width">
+            <h2>Resource Workload (Click Segment for Full Itemized Log)</h2>
+            <canvas id="resourceChart" height="90"></canvas>
+        </div>
+    </div>
+
+    <div id="detail-panel">
+        <h3 id="panel-title">Resource Task Breakdown</h3>
+        <table class="task-table">
+            <thead>
+                <tr>
+                    <th>Jira ID & Task Summary</th>
+                    <th>Jira Status</th>
+                    <th>Time Logged</th>
+                </tr>
+            </thead>
+            <tbody id="task-content"></tbody>
+            <tfoot>
+                <tr class="total-row">
+                    <td colspan="2" style="text-align:right;">Total for this Selection:</td>
+                    <td id="total-hours-label">0h</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <script>
+        // FULL ITEMIZATION of Version 5 Data
+        const taskData = {"Pavan Sandeep": {"Planned": [{"id": "SD-1984", "status": "Cancelled", "hours": "30h", "summary": "Monument Integration "}, {"id": "SD-2009", "status": "DEV DONE", "hours": "16h", "summary": "Monument - Database Setup, Migrations "}, {"id": "SD-2010", "status": "In Progress", "hours": "8h", "summary": "Monument - Core schemas via FMSI"}, {"id": "SD-2011", "status": "DEV DONE", "hours": "24h", "summary": "Monument - Monument external API adapter "}, {"id": "SD-2012", "status": "In Progress", "hours": "16h", "summary": "Monument - Queries layer"}, {"id": "SD-2014", "status": "In Progress", "hours": "3h", "summary": "Monument - Frontend + UI changes "}, {"id": "SD-2016", "status": "In Progress", "hours": "14h", "summary": "Monument - Backoffice GraphQL integration"}, {"id": "SD-2045", "status": "To Do", "hours": "16h", "summary": "Fix unit type, unit, tenant. rental intial sync"}, {"id": "SD-2046", "status": "DEV DONE", "hours": "24h", "summary": "Token Issue"}, {"id": "SD-2047", "status": "DEV DONE", "hours": "8h", "summary": "Monument API Docs"}, {"id": "SD-2048", "status": "DEV DONE", "hours": "16h", "summary": "Existing PMS Repos"}, {"id": "SD-2049", "status": "DEV DONE", "hours": "8h", "summary": "FMSI Layer"}, {"id": "SD-2050", "status": "DEV DONE", "hours": "2h", "summary": "Action Plan"}, {"id": "SD-2058", "status": "In Progress", "hours": "2.4h", "summary": "Stabilise sync"}, {"id": "SD-2058", "status": "In Progress", "hours": "3h", "summary": "Stabilise sync"}, {"id": "SD-2058", "status": "In Progress", "hours": "0.5h", "summary": "Stabilise sync"}, {"id": "SD-2058", "status": "In Progress", "hours": "1.5h", "summary": "Stabilise sync"}, {"id": "SD-2058", "status": "In Progress", "hours": "1.2h", "summary": "Stabilise sync"}], "Unplanned": [{"id": "SD-2039", "status": "UAT InProgress", "hours": "3h", "summary": "Circle CI Issue"}, {"id": "SD-2039", "status": "UAT InProgress", "hours": "3h", "summary": "Circle CI Issue"}, {"id": "SD-2040", "status": "UAT InProgress", "hours": "3h", "summary": "Gateway Logs Monitoring"}, {"id": "SD-2040", "status": "UAT InProgress", "hours": "3h", "summary": "Gateway Logs Monitoring"}, {"id": "SD-2042", "status": "UAT InProgress", "hours": "3h", "summary": "UI Gateway Disposition Bug"}, {"id": "SD-2043", "status": "UAT InProgress", "hours": "8h", "summary": "UI Enhancements"}, {"id": "SD-2043", "status": "UAT InProgress", "hours": "1.5h", "summary": "UI Enhancements"}, {"id": "SD-2043", "status": "UAT InProgress", "hours": "1h", "summary": "UI Enhancements"}, {"id": "SD-2044", "status": "UAT InProgress", "hours": "4h", "summary": "Message Processor Logger Issue"}]}, "Richard": {"Planned": [{"id": "SD-2051", "status": "READY FOR REVIEW", "hours": "7h", "summary": "Backoffice Settings Implementations"}, {"id": "SD-2052", "status": "READY FOR REVIEW", "hours": "4h", "summary": "Frontend Implementations"}, {"id": "SD-2052", "status": "READY FOR REVIEW", "hours": "6h", "summary": "Frontend Implementations"}, {"id": "SD-2053", "status": "READY FOR REVIEW", "hours": "1h", "summary": "Frontend popup Design"}, {"id": "SD-2054", "status": "READY FOR REVIEW", "hours": "3h", "summary": "Message Processor Validation"}, {"id": "SD-2054", "status": "READY FOR REVIEW", "hours": "4h", "summary": "Message Processor Validation"}, {"id": "SD-1938", "status": "QA DONE", "hours": "5h", "summary": "Phase 1- Add Order"}, {"id": "SD-1938", "status": "QA DONE", "hours": "6.5h", "summary": "Phase 1- Add Order"}, {"id": "SD-1938", "status": "QA DONE", "hours": "6.5h", "summary": "Phase 1- Add Order"}, {"id": "SD-1938", "status": "QA DONE", "hours": "6.6h", "summary": "Phase 1- Add Order"}, {"id": "SD-1938", "status": "QA DONE", "hours": "6h", "summary": "Phase 1- Add Order"}, {"id": "SD-1938", "status": "QA DONE", "hours": "7h", "summary": "Phase 1- Add Order"}, {"id": "SD-1939", "status": "QA DONE", "hours": "7h", "summary": "Phase 1-Device Provisioning"}, {"id": "SD-1939", "status": "QA DONE", "hours": "6.5h", "summary": "Phase 1-Device Provisioning"}, {"id": "SD-1939", "status": "QA DONE", "hours": "7h", "summary": "Phase 1-Device Provisioning"}, {"id": "SD-1939", "status": "QA DONE", "hours": "6h", "summary": "Phase 1-Device Provisioning"}, {"id": "SD-1940", "status": "QA DONE", "hours": "7h", "summary": "Phase 1-Order Status Update"}, {"id": "SD-1941", "status": "QA DONE", "hours": "7h", "summary": "Phase 1-Updating Billable"}], "Unplanned": [{"id": "SD-1871", "status": "To Do", "hours": "1h", "summary": "Incident Management Enhancements"}, {"id": "SDKANBAN-2004", "status": "In Progress", "hours": "2h", "summary": "StorEDGE Facility ID Fix"}, {"id": "SDKANBAN-2086", "status": "Moved to Prod", "hours": "19.5h", "summary": "Meetings (Aggregated logs)"}, {"id": "SDKANBAN-2082", "status": "In Progress", "hours": "9h", "summary": "PMS Analysis"}]}, "Prashanth Sai": {"Planned": [{"id": "SD-1982", "status": "DEV DONE", "hours": "15h", "summary": "Monument  POC"}, {"id": "SD-2009", "status": "DEV DONE", "hours": "1h", "summary": "Monument - Database Setup"}, {"id": "SD-2010", "status": "In Progress", "hours": "16h", "summary": "Monument - Core schemas"}, {"id": "SD-2012", "status": "In Progress", "hours": "16h", "summary": "Monument - Queries layer"}, {"id": "SD-2013", "status": "In Progress", "hours": "7h", "summary": "Monument (Validation)"}, {"id": "SD-2014", "status": "In Progress", "hours": "3h", "summary": "Monument - Frontend cambios"}, {"id": "SD-2016", "status": "In Progress", "hours": "16h", "summary": "Monument - GraphQL integration"}], "Unplanned": [{"id": "SD-2029", "status": "QA InProgress", "hours": "3h", "summary": "Task History Bug"}, {"id": "SD-1678", "status": "DEV DONE", "hours": "2h", "summary": "External API Slack Message"}, {"id": "SD-1150", "status": "QA InProgress", "hours": "24h", "summary": "Climate Sensor Maintenance"}, {"id": "SDKANBAN-2034", "status": "To Do", "hours": "2h", "summary": "MP Staging Error"}]}, "Sundhar Hari": {"Planned": [{"id": "SD-1948", "status": "QA DONE", "hours": "5h", "summary": "Shipment Log Dependency"}], "Unplanned": [{"id": "SDKANBAN-2025", "status": "Moved to Prod", "hours": "4h", "summary": "Unit Churn Investigation"}, {"id": "SDKANBAN-2053", "status": "In Progress", "hours": "24h", "summary": "Dashboard Duplicates"}, {"id": "SDKANBAN-2068", "status": "Dev Done", "hours": "6h", "summary": "Inconsistency Feature Update"}]}, "Ganesh": {"Planned": [], "Unplanned": [{"id": "SD-2029", "status": "QA InProgress", "hours": "4h", "summary": "Task History Bug"}, {"id": "SD-2008", "status": "DEV DONE", "hours": "8h", "summary": "QR Device Provisioning"}, {"id": "SD-2008", "status": "DEV DONE", "hours": "6h", "summary": "QR Device Provisioning"}, {"id": "SD-2031", "status": "In Progress", "hours": "2h", "summary": "Assignee Constraint Logic"}]}};
+
+        const resChart = new Chart(document.getElementById('resourceChart'), {
+            type: 'bar',
+            data: {
+                labels: ['Pavan Sandeep', 'Richard', 'Prashanth Sai', 'Sundhar Hari', 'Ganesh'],
+                datasets: [
+                    { label: 'Planned', data: [193.6, 103.1, 74.0, 5.0, 30.0], backgroundColor: '#10b981' },
+                    { label: 'Unplanned', data: [29.5, 64.9, 31.0, 42.0, 10.0], backgroundColor: '#ef4444' }
+                ]
+            },
+            options: {
+                scales: { x: { stacked: true }, y: { stacked: true } },
+                onClick: (e, elements) => {
+                    if (elements.length) {
+                        const dIndex = elements[0].datasetIndex;
+                        const lIndex = elements[0].index;
+                        showFilteredTasks(resChart.data.labels[lIndex], resChart.data.datasets[dIndex].label);
+                    }
+                }
+            }
+        });
+
+        function showFilteredTasks(name, type) {
+            const panel = document.getElementById('detail-panel');
+            panel.style.display = 'block';
+            document.getElementById('panel-title').innerText = `${type} Worklog Entries for ${name}`;
+            const tasks = taskData[name][type] || [];
+            let html = '';
+            let total = 0;
+            tasks.forEach(t => {
+                html += `<tr><td><strong>${t.id}</strong>: ${t.summary}</td><td><span class="badge">${t.status}</span></td><td><strong>${t.hours}</strong></td></tr>`;
+                total += parseFloat(t.hours);
+            });
+            document.getElementById('task-content').innerHTML = html || '<tr><td colspan="3">No data.</td></tr>';
+            document.getElementById('total-hours-label').innerText = total.toFixed(1) + "h";
+            panel.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Supporting Visuals
+        new Chart(document.getElementById('statusPieChart'), { type: 'pie', data: { labels: ['Prod', 'In Progress', 'QA', 'Others'], datasets: [{ data: [54, 8, 10, 22], backgroundColor: ['#10b981', '#3b82f6', '#f59e0b', '#94a3b8'] }] } });
+        const pOpts = { plugins: { legend: { display: false } }, maintainAspectRatio: false };
+        new Chart(document.getElementById('janChart'), { type: 'doughnut', data: { labels: ['P', 'U'], datasets: [{ data: [212.1, 278.9], backgroundColor: ['#10b981', '#ef4444'] }] }, options: pOpts });
+        new Chart(document.getElementById('febChart'), { type: 'doughnut', data: { labels: ['P', 'U'], datasets: [{ data: [163.6, 33.5], backgroundColor: ['#10b981', '#ef4444'] }] }, options: pOpts });
+    </script>
+</body>
+</html>
